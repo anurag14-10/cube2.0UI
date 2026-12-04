@@ -1,0 +1,729 @@
+# SCHEMA.yml — Cube 2.0 brain
+#
+# The machine-readable model of this brain. The bundled scripts read their
+# entity folders, vocabularies, reference fields and rules from here. Adding an
+# entity type or a constraint is an edit here, never an edit to scripts/.
+#
+# Drawn from "Cube 2.0 brain schema: use cases, journeys, packages, jobs"
+# (2 Dec 2026), its schema map, the Dec 2 meeting decisions, the 6Cs persona
+# doc and the CONVENTIONS draft v0.1 (4 Dec 2026), which set the v2 folder
+# layout, one-way links, offers, terms and blank unknowns. The model in one line: the JOB is the core. A use case selects jobs; a
+# journey records how each was lived (job records); a package makes them
+# repeatable (package jobs). One job, three layers: defined, lived, repeatable.
+#
+# Every `description:` below is load-bearing: it is the model's own statement
+# of what a type means and what it may NOT be cited as.
+#
+# Conventions used throughout (CONVENTIONS.md has the prose):
+#   - Every entity carries name, type, schema_version, logged_on, last_updated
+#     and sources. `name` is the design's "title".
+#   - The slug (file name) IS the stable ID. A Cube ID reads <folder>/<slug>.
+#   - References run ONE way, with no exceptions: a journey names its use case,
+#     a sub-job its parent, a package job the package jobs it comes after. The
+#     reverse (a use case's journeys, a job's feeds-into, what comes next) is
+#     worked out when needed, never stored.
+#   - Job records live inside their journey (journeys/<slug>/job-records/) and
+#     package jobs inside their package (packages/<slug>/package-jobs/). The
+#     bundled scripts cannot read a type nested inside another's folder, so
+#     those two are declared under `nested_entities:` below and checked by
+#     scripts/local/rules.py.
+#   - An edge (a reference that carries a role) is a list of
+#     {slug, roles: [..], note} mappings.
+#   - Unknowns are left BLANK in frontmatter; prose says "Not documented in the
+#     source". There is no unknown sentinel. ("not documented" survives only as
+#     a value of Master 9, job record status.)
+#   - How Cube ANSWERS from these records (identify the persona, depth,
+#     persona-wise answer, citation) is in CONVENTIONS.md, "Answering from the
+#     brain". The fields it reads are journey.summary and persona.typical_roles
+#     / identification_cues / onboarding_option / lead_with / wants_to_see /
+#     answer_shape / answer_register / avoid_terms / offer_next (all v2).
+
+schema_version: 2
+
+
+entities:
+
+  # ---------------------------------------------------------------- the core
+
+  job:
+    folder: jobs
+    description: >
+      A job an adopter must get done to realise an AI use case, defined once in
+      a shared catalogue. Top-level jobs (no parent) are the 22 seed jobs,
+      grouped by work area; sub-jobs are added when journeys show a finer
+      distinction matters, and a use case's own sub-jobs go into this shared
+      catalogue rather than being kept private. A job is a DEFINITION, never a
+      record that anything was done: that is a job record. Its stages and job
+      types for the seed jobs are a first reading awaiting team correction, so
+      cite them as proposed until `state` is approved. Jobs change rarely and
+      only through review.
+    orphan_exempt: true          # a catalogue entry justifies itself
+    rollup: { group_by: work_area }
+    fields:
+      name:                { type: str, required: true }     # a short verb phrase
+      type:                { type: str, required: true }
+      schema_version:      { type: int, required: true }
+      aliases:             { type: list }
+      seed:                { type: bool }                    # one of the 22 seed jobs
+      parent:              { type: str, ref: jobs }          # blank = top-level job
+      description:         { type: str }
+      stages:              { type: list }                    # [{stage, weight}] — masters 1, 4
+      work_area:           { type: str, vocab: "2" }
+      job_types:           { type: list, list_vocab: "3" }   # exactly one on a sub-job
+      intended_result:     { type: str }
+      why_it_matters:      { type: str }
+      done_when:           { type: list }                    # [{stage, check}]
+      typical_deliverables: { type: list }
+      typical_approaches:  { type: list }
+      raci:                { type: list, edge: roles }       # [{slug, roles: [R/A/C/I]}] — roles, not people
+      reusable_assets:     { type: list }                    # [{title, kind, link}] — master 21
+      depends_on:          { type: list, list_ref: jobs }   # one way: feeds-into is derived, never stored
+      version:             { type: str }
+      state:               { type: str, vocab: "5" }
+      created:             { type: str }
+      last_reviewed:       { type: str }
+      superseded_by:       { type: str }
+      superseded_on:       { type: str }
+      supersession_note:   { type: str }
+      logged_on:           { type: str }
+      last_updated:        { type: str }
+      sources:             { type: list }
+
+  use_case:
+    folder: use-cases
+    description: >
+      The problem a group of adopters is trying to solve with AI, stated in
+      plain words they would recognise, and country-agnostic. Defining one
+      means choosing its job set from the catalogue. The job set is a working
+      THESIS about which jobs matter — Cube uses it to prompt an adopter about
+      jobs they may be missing, never to require them — so it may not be cited
+      as a rule or a checklist an adopter failed. A use case is not an
+      adoption: real adoptions are journeys.
+    orphan_exempt: true
+    rollup: { group_by: sector }
+    fields:
+      name:                { type: str, required: true }
+      type:                { type: str, required: true }
+      schema_version:      { type: int, required: true }
+      aliases:             { type: list }
+      purpose:             { type: str }                     # the broad vision, stated positively
+      problem:             { type: str }                     # what goes wrong today, and for whom
+      people_served:       { type: str }                     # incl. who could be excluded or harmed
+      sector:              { type: str, vocab: "19" }
+      adopter_types:       { type: list, list_vocab: "13" }
+      ai_fit:              { type: str }
+      typical_outcome_indicators: { type: list }
+      job_set:             { type: list, list_ref: jobs }
+      jobs_left_out:       { type: list, edge: jobs }        # [{slug, note}] — considered, left out, and why
+      related_use_cases:   { type: list, list_ref: use-cases }
+      edit_role:           { type: str }                     # a Cube role via access control, not a named owner
+      change_history:      { type: list }                    # [{date, change, proposed_by, approved_by}]
+      state:               { type: str, vocab: "6" }
+      created:             { type: str }
+      last_reviewed:       { type: str }
+      superseded_by:       { type: str }
+      superseded_on:       { type: str }
+      supersession_note:   { type: str }
+      logged_on:           { type: str }
+      last_updated:        { type: str }
+      sources:             { type: list }
+
+  # ---------------------------------------------------------------- lived
+
+  journey:
+    folder: journeys
+    layout: dir                  # journeys/<slug>/index.md; its job records in journeys/<slug>/job-records/
+    entity_file: index.md
+    description: >
+      One real adoption against a use case: what an adopter, its partners and
+      an initiative team actually did. It can start thin and grow. Stage (where the
+      adoption is), status (is it still going) and documentation maturity (how
+      well the RECORD is evidenced, not how mature the adoption is) are three
+      independent answers. Dates record what happened in order to learn what
+      speeds or slows adoptions; a journey is not a project tracker. An active
+      journey's outcomes are interim and may not be cited as results.
+    rollup: { group_by: stage }
+    fields:
+      name:                { type: str, required: true }
+      type:                { type: str, required: true }
+      schema_version:      { type: int, required: true }
+      aliases:             { type: list }
+      summary:             { type: str }                     # v2: one plain sentence on what was implemented; no framework terms, no IDs; blank rather than restating name
+      use_case:            { type: str, required: true, ref: use-cases }
+      organizations:       { type: list, edge: organizations }  # [{slug, roles: [..], note}] — master 12; the role lives on this edge
+      stage:               { type: str, vocab: "1" }
+      stage_history:       { type: list }                    # [{stage, started, ended}]
+      status:              { type: str, vocab: "7" }
+      status_reason:       { type: str }                     # required when paused or stopped
+      start_date:          { type: str }
+      end_date:            { type: str }                     # empty while active
+      follows_package:     { type: map, ref: packages }      # {slug, version} — optional
+      context:             { type: map }                     # seven groups — see CONVENTIONS.md
+      milestones:          { type: list }                    # [{milestone, date}] — meta-level only
+      gates_passed:        { type: list }                    # [{gate, date}] — only when following a package with gates
+      outcomes:            { type: list }                    # [{indicator, kind, baseline, baseline_date, measurements: [{value, date}]}]
+      insights:            { type: list }                    # lessons across this journey's jobs
+      documentation_maturity: { type: str, vocab: "8" }
+      tags:                { type: list }
+      provenance:          { type: map }                     # see CONVENTIONS.md
+      logged_on:           { type: str }
+      last_updated:        { type: str }
+      sources:             { type: list }
+
+  # ---------------------------------------------------------------- repeatable
+
+  package:
+    folder: packages
+    layout: dir                  # packages/<slug>/index.md; its package jobs in packages/<slug>/package-jobs/
+    entity_file: index.md
+    description: >
+      An opinionated, executable playbook for one use case, derived from one or
+      more journeys: which jobs, in what order, with which assets and gates,
+      and — explicitly — where it applies and where it does not. It is a
+      recommendation, not a mandate; its gates are optional, self-declared
+      checkpoints, never approvals. A draft package or one resting on a single
+      journey is a hypothesis and must be presented as one. It carries
+      recommended timelines, never absolute dates.
+    orphan_exempt: true
+    rollup: { group_by: state }
+    fields:
+      name:                { type: str, required: true }
+      type:                { type: str, required: true }
+      schema_version:      { type: int, required: true }
+      aliases:             { type: list }
+      use_case:            { type: str, required: true, ref: use-cases }  # one use case per package
+      owner:               { type: str, ref: organizations } # the initiative that builds and owns it
+      contributors:        { type: list, list_ref: organizations }
+      offers:              { type: list, list_ref: offers }  # the offers this package points adopters to
+      version:             { type: str }
+      state:               { type: str, vocab: "10" }
+      derived_from_journeys:  { type: list, list_ref: journeys }
+      derived_from_learnings: { type: list, list_ref: learnings }
+      derived_from_other:  { type: list }                    # documents that are not entities here
+      applies_where:       { type: list }                    # [condition]
+      not_where:           { type: list }                    # [condition or prose] — failed or untested
+      parameters:          { type: list }                    # [{parameter, effect}]
+      gates:               { type: list }                    # [{id, name, after_jobs: [package-job slugs], criteria}]
+      assets:              { type: list }                    # [{title, kind, link}]
+      expected_duration:   { type: str }
+      published:           { type: str }
+      last_reviewed:       { type: str }
+      next_review:         { type: str }
+      superseded_by:       { type: str }
+      superseded_on:       { type: str }
+      supersession_note:   { type: str }
+      logged_on:           { type: str }
+      last_updated:        { type: str }
+      sources:             { type: list }
+
+  learning:
+    folder: learnings
+    description: >
+      A pattern seen across journeys for one job, with how strongly the
+      evidence supports it. Learnings are not jobs. A pattern from varied
+      settings is stronger than one from similar ones, and one nobody has
+      confirmed lately loses strength. An "emerging" learning rests on thin
+      evidence and must be cited with its strength and its supporting
+      journeys, never as established practice.
+    rollup: { group_by: strength }
+    fields:
+      name:                { type: str, required: true }
+      type:                { type: str, required: true }
+      schema_version:      { type: int, required: true }
+      job:                 { type: str, required: true, ref: jobs }
+      statement:           { type: str }
+      supporting_job_records: { type: list }                 # job record slugs (nested; checked by scripts/local/rules.py)
+      supporting_journeys: { type: list, list_ref: journeys } # alias, kept while it is read; derivable from the job records
+      context_variety:     { type: str }
+      counter_evidence:    { type: list }
+      strength:            { type: str, vocab: "11" }
+      first_seen:          { type: str }
+      last_confirmed:      { type: str }
+      approved_by:         { type: str }                     # open question: who approves before Cube cites it
+      logged_on:           { type: str }
+      last_updated:        { type: str }
+      sources:             { type: list }
+
+  # ---------------------------------------------------------------- supporting
+  offer:
+    folder: offers
+    description: >
+      What an organisation offers adopters: a service, a tool or DPG (digital
+      public good), data, hosting or funding, with its terms and where it
+      applies (as conditions). It belongs to its organisation, which it names;
+      packages name the offers they point to. An offer is what the organisation
+      says it provides, not a record that anyone used it and not an endorsement.
+    fields:
+      name:                { type: str, required: true }
+      type:                { type: str, required: true }
+      schema_version:      { type: int, required: true }
+      aliases:             { type: list }
+      organization:        { type: str, required: true, ref: organizations }
+      kind:                { type: str, vocab: "27" }
+      description:         { type: str }
+      terms:               { type: str }
+      applies_where:       { type: list }                    # [condition]
+      logged_on:           { type: str }
+      last_updated:        { type: str }
+      sources:             { type: list }
+
+  term:
+    folder: terms
+    description: >
+      A glossary entry for an acronym or specialist word (WER, ULCA, RFP, Nodal
+      Officer): the full form, a short meaning for practitioners and a plain
+      meaning for everyone else, with translations where needed. Every skill
+      and surface reads the same entries: agents spell a term out on first use,
+      the web shows it on hover, and the reader's persona decides which meaning
+      they see. A meaning, not a claim about any journey.
+    orphan_exempt: true
+    fields:
+      name:                { type: str, required: true }     # the term as written, e.g. WER
+      type:                { type: str, required: true }
+      schema_version:      { type: int, required: true }
+      aliases:             { type: list }
+      full_form:           { type: str }
+      short_meaning:       { type: str }                     # for practitioners
+      plain_meaning:       { type: str }                     # for everyone else
+      translations:        { type: list }                    # [{language, meaning}]
+      related_terms:       { type: list, list_ref: terms }
+      logged_on:           { type: str }
+      last_updated:        { type: str }
+      sources:             { type: list }
+
+
+  organisation:
+    folder: organizations
+    description: >
+      Any organisation in the collective: adopters, partners, funders,
+      initiatives, independent of any journey or package. An entry says the
+      body exists in the collective, not what it is to any piece of work: its
+      role lives on the edge (a journey's organizations, with roles), because
+      the same body can be the adopter in one journey and a partner in another.
+      It is not an endorsement or a claim of partnership. Its offers are not
+      listed here: each offer names its organisation.
+    rollup: { group_by: org_type }
+    fields:
+      name:                { type: str, required: true }
+      type:                { type: str, required: true }
+      schema_version:      { type: int, required: true }
+      aliases:             { type: list }
+      org_type:            { type: str, vocab: "13" }
+      level:               { type: str, vocab: "14" }        # for government bodies
+      country:             { type: str }
+      website:             { type: str }
+      logged_on:           { type: str }
+      last_updated:        { type: str }
+      sources:             { type: list }
+
+  role:
+    folder: roles
+    description: >
+      A post or function that work is recorded against — District Collector,
+      Nodal Officer, vendor lead. Work is recorded against roles, not people,
+      so it survives transfers. A role is not a person and not a persona.
+    orphan_exempt: true
+    fields:
+      name:                { type: str, required: true }
+      type:                { type: str, required: true }
+      schema_version:      { type: int, required: true }
+      aliases:             { type: list }
+      description:         { type: str }
+      level:               { type: str, vocab: "14" }
+      logged_on:           { type: str }
+      last_updated:        { type: str }
+      sources:             { type: list }
+
+  person:
+    folder: people
+    description: >
+      A named individual, recorded only as holding a role for a period —
+      professional involvement only, nothing personal. Their persona is not a
+      property of the person: the same person can act as a pioneer in one
+      journey and an adopter in another.
+    fields:
+      name:                { type: str, required: true }
+      type:                { type: str, required: true }
+      schema_version:      { type: int, required: true }
+      aliases:             { type: list }
+      roles:               { type: list, edge: roles }       # [{slug, organisation, journey, from, to}]
+      logged_on:           { type: str }
+      last_updated:        { type: str }
+      sources:             { type: list }
+
+  persona:
+    folder: personas
+    description: >
+      A primary user of Cube 2.0, described with the 6Cs (context, connections,
+      cares, concerns, competencies, constraints): who they are, which Cube
+      actions they lean on, and what Cube must solve, enable and work within
+      for them. A design hypothesis with a stated confidence, drawn from
+      descriptions and programme material rather than interviews; never cite
+      it as research findings about real people. Persona is separate from role.
+      Cube identifies the persona afresh in every conversation, from that
+      conversation alone (typical roles, identification cues, and at most one
+      plain question built from the onboarding options), and stores nothing
+      about the person. Its lead, answer shape, register, avoid terms and next
+      offers set how Cube frames and words an answer for this persona; its
+      wants_to_see adds a short part useful to them, drawn only from what the
+      brain holds. Never different facts, and never looser consent rules.
+    orphan_exempt: true
+    fields:
+      name:                { type: str, required: true }
+      type:                { type: str, required: true }
+      schema_version:      { type: int, required: true }
+      aliases:             { type: list }
+      summary:             { type: str }
+      confidence:          { type: str, vocab: "20" }
+      typical_roles:       { type: list, list_ref: roles }   # expected from v2: roles that usually indicate this persona
+      identification_cues: { type: list }                    # v2: signals in how someone asks that point to this persona
+      onboarding_option:   { type: str }                     # v2: plain-words option shown if Cube must ask who it is talking to
+      cube_actions:        { type: list }                    # [{action, use}] — master 17
+      likely_surface:      { type: str }
+      answer_register:     { type: str, vocab: "26" }        # v2: plain | working | expert
+      avoid_terms:         { type: list }                    # v2: framework terms not to use in the plain register
+      lead_with:           { type: list }                    # v2: which of the answer's facts come first, in order
+      wants_to_see:        { type: list }                    # v2: [{want, drawn_from}] what is useful to this persona, and the brain fields it comes from
+      answer_shape:        { type: str }                     # v2: length and format of an answer for this persona
+      offer_next:          { type: list }                    # v2: follow-ups a first-level answer may offer, one line
+      trying_to_do:        { type: str }                     # v2 (2026-12-04): what this persona comes to Cube to get done
+      good_answer:         { type: str }                     # v2 (2026-12-04): what a good answer gives them
+      tone:                { type: str }                     # v2 (2026-12-04): how Cube sounds to this persona
+      language:            { type: str }                     # v2 (2026-12-04): which words and terms, and how terms are explained
+      term_swaps:          { type: list }                    # v2 (2026-12-04): [{term, say}] plain words used in place of a term, in any register
+      detail_level:        { type: str }                     # v2 (2026-12-04): which specifics are kept
+      answer_structure:    { type: list }                    # v2 (2026-12-04): the parts of an answer, in order
+      gaps_and_conflicts:  { type: str }                     # v2 (2026-12-04): how gaps, conflicting sources and estimates are shown
+      never:               { type: list }                    # v2 (2026-12-04): what an answer to this persona must never do
+      must_solve:          { type: str }
+      must_enable:         { type: str }
+      must_work_within:    { type: str }
+      user_story:          { type: str }
+      logged_on:           { type: str }
+      last_updated:        { type: str }
+      sources:             { type: list }
+
+# Types that live inside another type's directory. The bundled scripts read one
+# folder per type, so they do not see these; scripts/local/rules.py loads them
+# and checks their required fields, references, vocabularies and placement.
+# `parent` is the containing type (declared `layout: dir` above); `subfolder`
+# is the folder inside each parent's directory. The slug stays globally unique
+# (<journey-slug>--<job-slug>, <package-slug>--<job-slug>), so a reference is
+# the bare slug wherever it appears.
+nested_entities:
+
+  job_record:
+    parent: journey              # lives in journeys/<journey>/job-records/<slug>.md
+    subfolder: job-records
+    description: >
+      A job as lived in one journey: the catalogue job, extended with what
+      actually happened — how it was executed, decisions, setbacks and fixes,
+      assets made, the result and what was learnt. It inherits the job's
+      definition and never changes it. It is evidence from ONE journey: a
+      pattern across journeys is a learning, and a recommendation is a package
+      job. Status "done" says the journey did the job, not that it was done
+      well; read `result` for that.
+    rollup: { group_by: status }
+    fields:
+      name:                { type: str, required: true }     # a short headline of what happened
+      type:                { type: str, required: true }
+      schema_version:      { type: int, required: true }
+      job:                 { type: str, required: true, ref: jobs }   # the most specific job that fits
+      journey:             { type: str, required: true, ref: journeys }   # must be the journey it sits in
+      package_job:         { type: str, nested_ref: package_job }  # only if the journey follows a package
+      stages:              { type: list, list_vocab: "1" }
+      status:              { type: str, vocab: "9" }
+      start_date:          { type: str }
+      end_date:            { type: str }
+      effort:              { type: str }
+      what_why:            { type: str }
+      how_executed:        { type: str }
+      alternatives:        { type: list }                    # [{alternative, why_not}]
+      decisions:           { type: list }                    # [{choice, reason, by_role, date}]
+      setbacks_fixes:      { type: list }                    # [{setback, fix, revealed}]
+      assets_created:      { type: list }                    # [{title, kind, link}]
+      result:              { type: str }
+      evidence:            { type: list }                    # [{item, source}]
+      learnings:           { type: list }
+      applies_when:        { type: list }                    # [condition]
+      fails_when:          { type: list }                    # [condition]
+      actors:              { type: list, edge: roles }       # the RACI as it actually happened
+      open_questions:      { type: list }
+      provenance:          { type: map }
+      logged_on:           { type: str }
+      last_updated:        { type: str }
+      sources:             { type: list }
+
+  package_job:
+    parent: package              # lives in packages/<package>/package-jobs/<slug>.md
+    subfolder: package-jobs
+    description: >
+      A catalogue job as a package recommends a new adopter execute it: its
+      place in the sequence (a graph: each package job names the ones it comes
+      after; what comes next is worked out, never stored), time box, roles, recommended approach, alternatives, done-when
+      checks, assets, known risks and the evidence behind it. Extends the job a
+      second time and never changes it. Roles, not people, so it survives
+      transfers. A recommendation, not a record of anything done.
+    rollup: { group_by: package }
+    fields:
+      name:                { type: str, required: true }
+      type:                { type: str, required: true }
+      schema_version:      { type: int, required: true }
+      package:             { type: str, required: true, ref: packages }   # must be the package it sits in
+      job:                 { type: str, required: true, ref: jobs }
+      comes_after:         { type: list, nested_ref: package_job }   # one way: comes-before is derived
+      time_box:            { type: map }                     # {duration, starts}
+      raci:                { type: list, edge: roles }
+      recommended_approach: { type: str }
+      alternatives:        { type: list }                    # [{approach, when}]
+      done_when:           { type: list }
+      assets:              { type: list }                    # [{title, kind, link}]
+      learnings:           { type: list, list_ref: learnings }
+      known_risks:         { type: list }                    # [{risk, early_sign}]
+      applies_when:        { type: list }                    # [condition] — only where it differs from the package's
+      evidence:            { type: list, nested_ref: job_record }
+      logged_on:           { type: str }
+      last_updated:        { type: str }
+      sources:             { type: list }
+
+# None of the product's built-in convention checks (affiliations, disclosure,
+# delivery-shape) fit this model's fields.
+checks: []
+
+# Which MASTERS.md master each edge's roles come from.
+role_masters:
+  journeys.organizations: "12"
+  jobs.raci: "18"
+  # job_record.actors and package_job.raci (Master 18) are nested: rules.py checks them.
+
+# Nothing here may point outside the brain.
+external_edges: []
+
+# The controlled vocabularies from MASTERS.md. Generated -- edit MASTERS.md and
+# run scripts/sync_schema_vocab.py; CI's --check fails when they drift.
+vocabularies:
+  # BEGIN GENERATED — from MASTERS.md by scripts/sync_schema_vocab.py
+  "1":
+    - "Define"
+    - "Explore"
+    - "Pilot"
+    - "Scale"
+  "10":
+    - "approved"
+    - "draft"
+    - "in review"
+    - "retired"
+  "11":
+    - "emerging"
+    - "strong"
+    - "supported"
+  "12":
+    - "adopter"
+    - "community"
+    - "funder"
+    - "government stakeholder"
+    - "implementation partner"
+    - "initiative"
+    - "programme management unit"
+    - "technology partner"
+  "13":
+    - "NGO"
+    - "community body"
+    - "government"
+    - "private company"
+    - "social enterprise"
+  "14":
+    - "district"
+    - "local"
+    - "national"
+    - "state"
+  "15":
+    - "peri-urban"
+    - "rural"
+    - "tribal"
+    - "urban"
+  "16":
+    - "collective"
+    - "initiative"
+    - "private"
+    - "team"
+  "17":
+    - "Clarify"
+    - "Connect"
+    - "Do"
+    - "Guide"
+    - "Know"
+    - "Review"
+  "18":
+    - "accountable"
+    - "consulted"
+    - "informed"
+    - "responsible"
+  "19":
+    - "agriculture"
+    - "education"
+    - "health"
+    - "livelihoods"
+  "2":
+    - "Ecosystem"
+    - "Institution"
+    - "People and problem"
+    - "Solution"
+  "20":
+    - "high"
+    - "low"
+    - "medium"
+    - "medium-high"
+    - "medium-low"
+  "21":
+    - "AI model"
+    - "DPG"
+    - "checklist"
+    - "code"
+    - "dataset"
+    - "document"
+    - "form"
+    - "order"
+    - "spec"
+    - "template"
+  "22":
+    - "impact"
+    - "leading"
+  "23":
+    - "none"
+    - "some"
+    - "strong"
+  "24":
+    - "WhatsApp"
+    - "app"
+    - "frontline worker"
+    - "voice line"
+    - "web"
+  "25":
+    - "!="
+    - "<"
+    - "<="
+    - "="
+    - ">"
+    - ">="
+    - "in"
+    - "not in"
+  "26":
+    - "expert"
+    - "plain"
+    - "working"
+  "27":
+    - "data"
+    - "funding"
+    - "hosting"
+    - "service"
+    - "tool or DPG"
+  "3":
+    - "Decide"
+    - "Deliver"
+    - "Discover"
+    - "Operate"
+  "4":
+    - "primary"
+    - "secondary"
+  "5":
+    - "approved"
+    - "draft"
+    - "retired"
+  "6":
+    - "approved"
+    - "draft"
+  "7":
+    - "active"
+    - "completed"
+    - "paused"
+    - "stopped"
+  "8":
+    - "early"
+    - "growing"
+    - "well-evidenced"
+  "9":
+    - "done"
+    - "not documented"
+    - "not done"
+    - "partly done"
+  # END GENERATED
+
+# ---------------------------------------------------------------------------
+# Rules. Nested-value checks the engine cannot reach (stage weights, context
+# fields, consent levels, conditions, sequence symmetry) live in
+# scripts/local/rules.py.
+# ---------------------------------------------------------------------------
+rules:
+
+  # -- Journeys ------------------------------------------------------------
+  - id: journey-pause-or-stop-without-reason
+    applies_to: [journeys]
+    when: { field: status, in: [paused, stopped] }
+    require: status_reason
+    message: "a paused or stopped journey must say why"
+
+  - id: journey-ended-without-end-date
+    applies_to: [journeys]
+    when: { field: status, in: [completed, stopped] }
+    require: end_date
+    message: "a completed or stopped journey needs its end date; if it is unknown, say so in the body"
+
+  - id: active-journey-with-end-date
+    applies_to: [journeys]
+    when: { field: status, in: [active, paused] }
+    forbid: end_date
+    message: "an end date is set on a journey that is still going"
+
+  - id: gates-without-package
+    applies_to: [journeys]
+    when: { field: gates_passed, present: true }
+    require: follows_package
+    message: "gates are a package's checkpoints; a journey that follows no package has none to pass"
+
+  # -- Personas (v2) -------------------------------------------------------
+  - id: persona-without-answer-register
+    applies_to: [personas]
+    require: answer_register
+    message: "a persona needs an answer register, or Cube cannot word answers for it"
+
+  - id: persona-without-typical-roles
+    applies_to: [personas]
+    require: typical_roles
+    message: "no typical roles: Cube cannot infer this persona from who is asking"
+
+  - id: persona-without-identification
+    applies_to: [personas]
+    require: [identification_cues, onboarding_option]
+    message: "a persona needs identification cues and an onboarding option, or Cube cannot tell who it is talking to"
+
+  - id: persona-without-answer-frame
+    applies_to: [personas]
+    require: [lead_with, wants_to_see, answer_shape, offer_next]
+    message: "a persona needs lead_with, wants_to_see, answer_shape and offer_next, or Cube falls back to a generic answer"
+
+  # -- Jobs ----------------------------------------------------------------
+  - id: approved-job-without-result
+    applies_to: [jobs]
+    when: { field: state, equals: approved }
+    require: [intended_result, work_area, job_types]
+    message: "an approved job must state its intended result, work area and job type(s)"
+
+  # -- Retiring a page ------------------------------------------------------
+  - id: supersession-without-successor
+    when: { field: superseded_on, present: true }
+    require: superseded_by
+    message: "marked superseded but nothing says what replaced it"
+
+  - id: supersession-without-reason
+    when: { field: superseded_by, present: true }
+    require: supersession_note
+    message: "superseded, but no note says why — the reasoning is the thing worth keeping"
+
+  - id: invalid-superseded-by
+    pattern: { field: superseded_by, matches: "[a-z0-9-]+/[a-z0-9-]+" }
+    message: "`superseded_by` must read <folder>/<slug>, or nothing can resolve it"
+
+  - id: self-supersession
+    not_self: superseded_by
+    message: "`superseded_by` points at this page itself"
