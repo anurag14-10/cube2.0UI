@@ -78,6 +78,7 @@ async function Home(props: PageProps<"/[companion]">) {
               <Eyebrow>{s.memoryTitle}</Eyebrow>
             </div>
             <MemorySummary companion={c.slug} persona={persona} lang={lang} />
+            {/* Hidden for now: link to "How Vaani talks to you" (the profile page).
             <Link
               href={href(`${path}/profile`, { as: persona, lang })}
               className="group inline-flex items-center gap-1 self-start text-sm font-medium no-underline"
@@ -85,6 +86,7 @@ async function Home(props: PageProps<"/[companion]">) {
               {s.seeHowTalks(c.name)}
               <ArrowRight size={14} aria-hidden className="transition-transform group-hover:translate-x-0.5" />
             </Link>
+            */}
           </Card>
         </aside>
 
