@@ -19,9 +19,12 @@ import { DATA_DIR } from "./paths";
  * The brain itself is never stored here: it is read in place on every request.
  */
 
-const DB_PATH = path.resolve(
-  (process.env.DATABASE_PATH || path.join(DATA_DIR, "cube.db")).replace(/^~(?=\/)/, os.homedir()),
-);
+// On Vercel the project folder is read-only and only the temp folder can be written, so the
+// database lives there by default. It is per server instance and is lost when the instance
+// stops: conversations there are temporary. Set DATABASE_PATH to choose another place.
+const DEFAULT_DB = process.env.VERCEL ? path.join(os.tmpdir(), "cube.db") : path.join(DATA_DIR, "cube.db");
+
+const DB_PATH = path.resolve((process.env.DATABASE_PATH || DEFAULT_DB).replace(/^~(?=\/)/, os.homedir()));
 
 const MIGRATIONS: string[] = [
   /* 1 */ `
