@@ -121,7 +121,7 @@ async function Profile(props: PageProps<"/[companion]/profile">) {
         )}
 
         <Card className="flex flex-col gap-2">
-          <Eyebrow>{s.whatRemembers(c.name)}</Eyebrow>
+          <Eyebrow>{s.memoryTitle}</Eyebrow>
           <p className="m-0 text-sm">{s.memoryOff}</p>
         </Card>
       </main>

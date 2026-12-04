@@ -14,7 +14,8 @@ import { DATA_DIR } from "./paths";
  * - transcript: the exact Claude API messages of each conversation (thinking, tool calls and
  *   results included), so a follow-up question continues with full context;
  * - turns: one row per answer, with tokens, tool calls, duration and outcome;
- * - teams and team_members: what the setup wizard saves.
+ * - teams and team_members: what the setup wizard saves;
+ * - memory_summaries: the short "what the companion remembers" note, per companion and role.
  *
  * The brain itself is never stored here: it is read in place on every request.
  */
@@ -91,6 +92,16 @@ const MIGRATIONS: string[] = [
     role     TEXT NOT NULL DEFAULT ''
   );
   `,
+  /* 2 */ `
+  CREATE TABLE memory_summaries (
+    companion    TEXT NOT NULL,
+    persona      TEXT NOT NULL,
+    fingerprint  TEXT NOT NULL,
+    summary      TEXT NOT NULL,
+    updated_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+    PRIMARY KEY (companion, persona)
+  );
+  `,
 ];
 
 function open(): DatabaseSync {
@@ -98,6 +109,10 @@ function open(): DatabaseSync {
   const db = new DatabaseSync(DB_PATH);
   // Rollback-journal mode keeps the database in one file (WAL would add -wal and -shm files beside it).
   db.exec("PRAGMA journal_mode = DELETE; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;");
+  return db;
+}
+
+function migrate(db: DatabaseSync) {
   const { user_version: version } = db.prepare("PRAGMA user_version").get() as { user_version: number };
   for (let v = version; v < MIGRATIONS.length; v++) {
     db.exec("BEGIN");
@@ -110,13 +125,18 @@ function open(): DatabaseSync {
       throw e;
     }
   }
-  return db;
 }
 
-// One connection per server process (kept across dev hot reloads).
+// One connection per server process (kept across dev hot reloads). Migrations run once per load
+// of this module, so a migration added while the dev server runs applies on the next request.
 const g = globalThis as unknown as { __cubeDb?: DatabaseSync };
+let migrated = false;
 export function db(): DatabaseSync {
   if (!g.__cubeDb) g.__cubeDb = open();
+  if (!migrated) {
+    migrate(g.__cubeDb);
+    migrated = true;
+  }
   return g.__cubeDb;
 }
 
@@ -293,6 +313,47 @@ export function saveTurn(t: TurnRecord) {
       t.conversationId,
     );
   });
+}
+
+// --- memory -------------------------------------------------------------------------
+
+/**
+ * What the memory summary is written from: the questions asked in a companion's most recent
+ * conversations in one role, oldest first, with the conversation each belongs to. The
+ * fingerprint changes whenever a question is added or a conversation is deleted.
+ */
+export function memorySource(companion: string, persona: string, conversations = 10, perConversation = 6) {
+  const convs = db()
+    .prepare("SELECT id, title FROM conversations WHERE companion = ? AND persona = ? ORDER BY updated_at DESC LIMIT ?")
+    .all(companion, persona, conversations)
+    .map((r) => plain<{ id: string; title: string }>(r))
+    .reverse();
+  const q = db().prepare(
+    "SELECT id, text FROM messages WHERE conversation_id = ? AND role = 'user' ORDER BY id DESC LIMIT ?",
+  );
+  const items = convs.map((c) => {
+    const rows = (q.all(c.id, perConversation) as { id: number; text: string }[]).reverse();
+    return { title: c.title, questions: rows.map((r) => r.text), lastId: rows.at(-1)?.id ?? 0 };
+  });
+  const fingerprint = convs.map((c, i) => `${c.id}:${items[i].lastId}`).join(",");
+  return { items: items.filter((i) => i.questions.length > 0), fingerprint };
+}
+
+export function getMemorySummary(companion: string, persona: string) {
+  const row = db()
+    .prepare("SELECT fingerprint, summary, updated_at FROM memory_summaries WHERE companion = ? AND persona = ?")
+    .get(companion, persona);
+  return row ? plain<{ fingerprint: string; summary: string; updated_at: string }>(row) : null;
+}
+
+export function saveMemorySummary(companion: string, persona: string, fingerprint: string, summary: string) {
+  db()
+    .prepare(
+      `INSERT INTO memory_summaries (companion, persona, fingerprint, summary) VALUES (?, ?, ?, ?)
+       ON CONFLICT(companion, persona) DO UPDATE SET fingerprint = excluded.fingerprint, summary = excluded.summary,
+         updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now')`,
+    )
+    .run(companion, persona, fingerprint, summary);
 }
 
 // --- teams ---------------------------------------------------------------------------

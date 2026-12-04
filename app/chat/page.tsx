@@ -105,8 +105,8 @@ async function PmuChat(props: PageProps<"/chat">) {
           </aside>
 
           <main className="order-first flex min-w-0 flex-col gap-3 lg:order-none">
-            <h1 className="m-0 font-serif text-2xl font-semibold sm:text-3xl">{s.greeting(c.name)}</h1>
-            <Card className="flex h-[calc(100dvh-8.5rem)] min-h-[440px] flex-col overflow-hidden !p-0 sm:h-[calc(100dvh-10rem)]">
+            <h1 className="sr-only">{s.greeting(c.name)}</h1>
+            <Card className="flex h-[calc(100dvh-6rem)] min-h-[480px] flex-col overflow-hidden !p-0">
               <Chat key={c.slug} companion={chatCompanion(c)} persona={PERSONA} lang={LANG} jobs={chatJobs(c, PERSONA, LANG)} />
             </Card>
           </main>

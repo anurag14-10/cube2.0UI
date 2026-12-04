@@ -12,15 +12,17 @@ export function CompanionAvatar({
   letter,
   color = "sage",
   size = 56,
+  className,
 }: {
   letter: string;
   color?: keyof typeof AVATAR_BG;
   size?: number;
+  className?: string;
 }) {
   return (
     <div
       aria-hidden="true"
-      className={cx("flex flex-none items-center justify-center font-serif font-semibold text-card", AVATAR_BG[color])}
+      className={cx("flex flex-none items-center justify-center font-serif font-semibold text-card", AVATAR_BG[color], className)}
       style={{ width: size, height: size, borderRadius: size / 4, fontSize: size * 0.46 }}
     >
       {letter}
@@ -33,7 +35,7 @@ export function AiTag() {
 }
 
 export function Card({ children, className }: { children: ReactNode; className?: string }) {
-  return <section className={cx("rounded-2xl border border-line bg-card p-5", className)}>{children}</section>;
+  return <section className={cx("rounded-2xl border border-line bg-card p-5 shadow-[0_1px_2px_rgba(31,27,22,0.04),0_8px_24px_-16px_rgba(31,27,22,0.12)]", className)}>{children}</section>;
 }
 
 export function Eyebrow({ children }: { children: ReactNode }) {

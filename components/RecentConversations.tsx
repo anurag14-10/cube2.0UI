@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { MessageSquare, Plus, Trash2 } from "lucide-react";
+import { History, MessageSquare, Plus, Trash2 } from "lucide-react";
 import { t, type Lang } from "@/lib/i18n";
 import { openConversation, useChatState } from "./chat-store";
 import { cx } from "./ui";
@@ -44,6 +44,7 @@ export default function RecentConversations({ companion, persona, lang }: { comp
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-2">
+        <History size={14} aria-hidden className="flex-none text-clay" />
         <div className="grow text-xs font-semibold uppercase tracking-[.06em] text-muted">{s.recent}</div>
         {conversationId && (
           <button
@@ -58,7 +59,7 @@ export default function RecentConversations({ companion, persona, lang }: { comp
       {items === null ? (
         <div className="h-16 animate-pulse rounded-lg bg-line-3" />
       ) : items.length === 0 ? (
-        <p className="m-0 text-sm text-muted">{s.noRecent}</p>
+        <p className="m-0 rounded-xl bg-paper px-3.5 py-3 text-[13px] leading-relaxed text-muted">{s.noRecent}</p>
       ) : (
         <ul className="-mx-2 flex flex-col">
           {items.map((c) => (
@@ -69,14 +70,14 @@ export default function RecentConversations({ companion, persona, lang }: { comp
                 onClick={() => c.id !== conversationId && openConversation(c.id)}
                 aria-current={c.id === conversationId ? "true" : undefined}
                 className={cx(
-                  "flex w-full items-start gap-2 rounded-lg py-2 pl-2 pr-9 text-left disabled:opacity-60",
+                  "flex w-full items-start gap-2.5 rounded-xl py-2.5 pl-2.5 pr-9 text-left transition-colors disabled:opacity-60",
                   c.id === conversationId ? "bg-sage-softer" : "hover:bg-paper",
                 )}
               >
-                <MessageSquare size={14} aria-hidden className="mt-0.5 flex-none text-muted" />
+                <MessageSquare size={14} aria-hidden className="mt-[3px] flex-none text-muted" />
                 <span className="min-w-0">
-                  <span className="line-clamp-2 text-sm text-ink">{c.title}</span>
-                  <span className="block text-xs text-muted">
+                  <span className="line-clamp-2 text-sm font-medium leading-snug text-ink">{c.title}</span>
+                  <span className="mt-0.5 block text-xs text-muted">
                     {s.questions(c.questions)} · {ago(c.updated_at, lang)}
                   </span>
                 </span>

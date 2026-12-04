@@ -152,3 +152,44 @@ export async function runTurn(opts: {
     return { status: "error", text: texts.join("\n\n"), error: explain(e, model), added: [], usage };
   }
 }
+
+/**
+ * A short note on what a person has worked on with the companion, written from their recent
+ * questions. One plain request: no tools, low effort. Returns null if Claude can't write it.
+ */
+export async function summariseMemory(opts: {
+  model: string;
+  companionName: string;
+  items: { title: string; questions: string[] }[];
+}): Promise<string | null> {
+  const { model, companionName, items } = opts;
+  const fallback = FALLBACK_MODELS.has(model);
+  const transcript = items
+    .map((c, i) => `Conversation ${i + 1}: ${c.title}\n${c.questions.map((q) => `- ${q.replace(/\s+/g, " ").slice(0, 400)}`).join("\n")}`)
+    .join("\n\n");
+  try {
+    const msg = await anthropic().beta.messages.create({
+      model,
+      max_tokens: 4000,
+      output_config: { effort: "low" },
+      system:
+        `You are ${companionName}, an AI adoption companion. Write what you remember about the person you have been ` +
+        "talking with, from the questions they asked you. Write 2 or 3 short sentences, 50 words at most, in the " +
+        'second person ("You are working on…", "You asked about…"): what they are working towards and the topics ' +
+        "they come back to. Plain text only: no heading, no list, no markdown. Do not invent facts that the " +
+        "questions do not show, and do not mention conversation numbers.",
+      messages: [{ role: "user", content: `The person's recent questions, oldest first:\n\n${transcript}` }],
+      ...(fallback ? { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const } : {}),
+    });
+    if (msg.stop_reason === "refusal") return null;
+    const text = msg.content
+      .filter((b): b is Anthropic.Beta.Messages.BetaTextBlock => b.type === "text")
+      .map((b) => b.text)
+      .join("\n")
+      .trim();
+    return text || null;
+  } catch (e) {
+    console.error("memory summary failed:", e instanceof Anthropic.APIError ? `${e.status} ${e.message}` : e);
+    return null;
+  }
+}
